@@ -40,6 +40,10 @@ logger = logging.getLogger(__name__)
 # Tool names that trigger interactive UI via JSONL (terminal capture + inline keyboard)
 INTERACTIVE_TOOL_NAMES = frozenset({"AskUserQuestion", "ExitPlanMode"})
 
+# Telegram rejects messages over 4096 characters; leave room for the note
+MAX_UI_TEXT = 3900
+TRUNCATED_NOTE = "… (beginning cut off, see /screenshot)"
+
 # Track interactive UI message IDs: (user_id, thread_id_or_0) -> message_id
 _interactive_msgs: dict[tuple[int, int], int] = {}
 
@@ -184,6 +188,9 @@ async def handle_interactive_ui(
 
     # Send as plain text (no markdown conversion)
     text = content.content
+    if len(text) > MAX_UI_TEXT:
+        # Keep the choices at the bottom; say explicitly that the top is missing
+        text = f"{TRUNCATED_NOTE}\n{text[-MAX_UI_TEXT:]}"
 
     # Build thread kwargs for send_message
     thread_kwargs: dict[str, int] = {}

@@ -4,6 +4,8 @@ Parses captured tmux pane content to detect:
   - Interactive UIs (AskUserQuestion, ExitPlanMode, Permission Prompt,
     RestoreCheckpoint) via regex-based UIPattern matching with top/bottom
     delimiters.
+  - Bordered dialogs of current Claude Code versions (2.1.3xx), located by
+    their "esc to cancel" footer and top border.
   - Status line (spinner characters + working text) by scanning from bottom up.
 
 All Claude Code text patterns live here. To support a new UI type or
@@ -120,11 +122,11 @@ UI_PATTERNS: list[UIPattern] = [
 
 # ── Post-processing ──────────────────────────────────────────────────────
 
-_RE_LONG_DASH = re.compile(r"^─{5,}$")
+_RE_LONG_DASH = re.compile(r"^\s*[─╌▔]{5,}\s*$")
 
 
 def _shorten_separators(text: str) -> str:
-    """Replace lines of 5+ ─ characters with exactly ─────."""
+    """Replace lines of 5+ ─, ╌ or ▔ characters with exactly ─────."""
     return "\n".join(
         "─────" if _RE_LONG_DASH.match(line) else line for line in text.split("\n")
     )
@@ -168,19 +170,71 @@ def _try_extract(lines: list[str], pattern: UIPattern) -> InteractiveUIContent |
     return InteractiveUIContent(content=_shorten_separators(content), name=pattern.name)
 
 
+# ── Bordered dialogs (Claude Code 2.1.3xx) ───────────────────────────────
+
+# Key hints on the last line of a dialog. "esc to interrupt" is deliberately
+# not matched: it belongs to the normal prompt while Claude is working.
+_RE_DIALOG_FOOTER = re.compile(r"\besc to (cancel|exit|go back)\b", re.IGNORECASE)
+# Top border starts at column 0; indented rules are separators inside a dialog.
+_RE_DIALOG_BORDER = re.compile(r"^[─▔]{20,}\s*$")
+# Shown when the dialog is taller than the pane: its top is off-screen.
+_RE_DIALOG_CLIPPED = re.compile(r"^\s*↑ \d+ more lines?\s*$")
+
+
+def _dialog_name(content: str) -> str:
+    """Classify a bordered dialog by its wording."""
+    if re.search(r"^\s*Would you like to proceed\?", content, re.MULTILINE):
+        return "ExitPlanMode"
+    if re.search(r"^\s*Do you want to ", content, re.MULTILINE):
+        return "PermissionPrompt"
+    if re.match(r"\s*Ask\b", content):
+        return "AskUserQuestion"
+    return "Dialog"
+
+
+def _extract_dialog(lines: list[str]) -> InteractiveUIContent | None:
+    """Extract a bordered dialog, including the text above its choices.
+
+    The footer must be the last line of the pane, so the same words quoted in
+    Claude's output (which has the input box below it) are not matched.
+    """
+    if not lines or not _RE_DIALOG_FOOTER.search(lines[-1]):
+        return None
+
+    start: int | None = None
+    for i in range(len(lines) - 2, -1, -1):
+        if _RE_DIALOG_CLIPPED.match(lines[i]):
+            start = 0
+            break
+        if _RE_DIALOG_BORDER.match(lines[i]):
+            start = i + 1
+            break
+    if start is None:
+        return None
+
+    content = "\n".join(lines[start:]).strip("\n").rstrip()
+    return InteractiveUIContent(
+        content=_shorten_separators(content), name=_dialog_name(content)
+    )
+
+
 # ── Public API ───────────────────────────────────────────────────────────
 
 
 def extract_interactive_content(pane_text: str) -> InteractiveUIContent | None:
     """Extract content from an interactive UI in terminal output.
 
-    Tries each UI pattern in declaration order; first match wins.
+    Tries a bordered dialog first, then each UI pattern in declaration order;
+    first match wins.
     Returns None if no recognizable interactive UI is found.
     """
     if not pane_text:
         return None
 
     lines = pane_text.strip().split("\n")
+    dialog = _extract_dialog(lines)
+    if dialog:
+        return dialog
     for pattern in UI_PATTERNS:
         result = _try_extract(lines, pattern)
         if result:
