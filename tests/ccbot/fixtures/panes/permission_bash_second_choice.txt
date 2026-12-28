@@ -1,0 +1,24 @@
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Team
+ ▝▝   ▝▝   /tmp/project
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ Use the Bash tool to run: sudo -n true; then nothing else
+
+● Checking whether passwordless sudo is available
+  ⎿  $ sudo -n true
+
+────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Check whether passwordless sudo is available
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ sudo -n true
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+   1. Yes
+ ❯ 2. Yes, and don’t ask again for: sudo -n true
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ ctrl+x r to report unwanted prompt · esc to cancel

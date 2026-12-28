@@ -1,0 +1,24 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Team
+ ▝▝   ▝▝   /tmp/project
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ Use the AskUserQuestion tool once with two questions: tea or coffee; and
+  (multiSelect) which snacks of three
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Drink   Snacks   Submit
+
+  Tea or coffee?
+  ❯ 1. Tea
+       Go with tea.
+    2. Coffee
+       Go with coffee.
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

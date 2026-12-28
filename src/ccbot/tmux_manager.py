@@ -25,6 +25,10 @@ from .config import SENSITIVE_ENV_VARS, config
 
 logger = logging.getLogger(__name__)
 
+# Window size while no terminal is attached. tmux defaults to 80x24, where
+# Claude Code hides the top of longer permission prompts ("↑ N more lines").
+DETACHED_WINDOW_SIZE = "80x50"
+
 # Claude session IDs are UUIDs (JSONL filename stems)
 _UUID_RE = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
@@ -72,6 +76,7 @@ class TmuxManager:
         session = self.get_session()
         if session:
             self._scrub_session_env(session)
+            self._set_detached_size(session)
             return session
 
         # Create new session with main window named specifically
@@ -83,7 +88,16 @@ class TmuxManager:
         if session.windows:
             session.windows[0].rename_window(config.tmux_main_window_name)
         self._scrub_session_env(session)
+        self._set_detached_size(session)
         return session
+
+    @staticmethod
+    def _set_detached_size(session: libtmux.Session) -> None:
+        """Make windows tall enough for prompts; attached clients keep theirs."""
+        try:
+            session.cmd("set-option", "default-size", DETACHED_WINDOW_SIZE)
+        except Exception as e:
+            logger.warning("Failed to set tmux default-size: %s", e)
 
     @staticmethod
     def _scrub_session_env(session: libtmux.Session) -> None:

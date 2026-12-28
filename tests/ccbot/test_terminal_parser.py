@@ -1,5 +1,7 @@
 """Tests for terminal_parser — regex-based detection of Claude Code UI elements."""
 
+from pathlib import Path
+
 import pytest
 
 from ccbot.terminal_parser import (
@@ -171,6 +173,74 @@ class TestExtractInteractiveContent:
 
     def test_min_gap_too_small_returns_none(self):
         pane = "  Do you want to proceed?\n  Esc to cancel\n"
+        assert extract_interactive_content(pane) is None
+
+
+# ── Bordered dialogs, captured from Claude Code 2.1.358 ──────────────────
+
+_PANES = Path(__file__).parent / "fixtures" / "panes"
+
+
+def _pane(name: str) -> str:
+    return (_PANES / f"{name}.txt").read_text(encoding="utf-8")
+
+
+class TestBorderedDialogs:
+    @pytest.mark.parametrize(
+        ("pane", "name", "first_line", "expected"),
+        [
+            pytest.param(
+                "permission_bash",
+                "PermissionPrompt",
+                "Bash command",
+                ["sudo -n true", "Do you want to proceed?", "❯ 1. Yes", "4. No"],
+                id="permission",
+            ),
+            pytest.param(
+                "permission_bash_second_choice",
+                "PermissionPrompt",
+                "Bash command",
+                ["sudo -n true", "❯ 2. Yes, and"],
+                id="permission_cursor_moved",
+            ),
+            pytest.param(
+                "permission_bash_clipped",
+                "PermissionPrompt",
+                "│ python3 - <<'PY'",
+                ["touch b1.txt", "❯ 1. Yes", "↑ 7 more lines"],
+                id="permission_clipped",
+            ),
+            pytest.param(
+                "ask_user_question",
+                "AskUserQuestion",
+                "Ask  Drink",
+                ["Tea or coffee?", "❯ 1. Tea", "2. Coffee"],
+                id="ask",
+            ),
+            pytest.param(
+                "exit_plan_mode",
+                "ExitPlanMode",
+                "Ready to code?",
+                ["Change: create", "Would you like to proceed?", "❯ 1. Yes"],
+                id="plan",
+            ),
+        ],
+    )
+    def test_full_text(
+        self, pane: str, name: str, first_line: str, expected: list[str]
+    ):
+        result = extract_interactive_content(_pane(pane))
+        assert result is not None
+        assert result.name == name
+        assert result.content.split("\n")[0].strip().startswith(first_line)
+        for text in expected:
+            assert text in result.content
+
+    def test_idle_pane(self):
+        assert extract_interactive_content(_pane("idle_after_write")) is None
+
+    def test_footer_quoted_in_output(self, chrome: str):
+        pane = f"{'─' * 80}\n● The footer says esc to cancel\n{chrome}"
         assert extract_interactive_content(pane) is None
 
 
